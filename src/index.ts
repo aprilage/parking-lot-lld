@@ -1,54 +1,47 @@
-import { Vehicle, VehicleSize } from "./Vehicle";
-import { Spot, SpotSize } from "./Spot";
+import { ParkingLot } from "./ParkingLot";
 import { Floor } from "./Floor";
-import { Ticket } from "./Ticket";
+import { Spot, SpotSize } from "./Spot";
+import { Vehicle, VehicleSize } from "./Vehicle";
 
-const spots = [
-    new Spot(SpotSize.Compact, "A-1"),
-    new Spot(SpotSize.Regular, "A-2"),
-    new Spot(SpotSize.Large, "A-3"),
-];
-
-const floor = new Floor("A", spots);
-console.log("isFull 1: ", floor.isFull());
-console.log("availableCount: ", floor.availableCount());
-// const spot = new Spot(SpotSize.Compact, "A1");
-const car = new Vehicle("ABC123", VehicleSize.Compact);
-const car2 = new Vehicle("BCD234", VehicleSize.Large);
-const car3 = new Vehicle("CDE345", VehicleSize.Regular);
-const spot = floor.findAvailableSpot(car);
-const spot2 = floor.findAvailableSpot(car2);
-const spot3 = floor.findAvailableSpot(car3);
-if (spot && spot.park(car)) {
-    const ticket = new Ticket(car, spot);
-    console.log("ticket.pay(): ", ticket.pay());
-    console.log("ticket.exit(): ", ticket.exit());
-}
-// console.log("car: ", spot?.id);
-// console.log("car: ", car);
-// console.log("spot, car: ", spot?.park(car));
-// console.log("spot, car2: ", spot2?.park(car2));
-// console.log("spot, car3: ", spot3?.park(car3));
-// console.log("isFull 2: ", floor.isFull());
-
-if (spot2 && spot2.park(car2)) {
-    const t2 = new Ticket(car2, spot2);
-    try { t2.exit(); } catch (e) { console.log((e as Error).message); }
+function attempt(label: string, fn: () => unknown): void {
+    try {
+        const result = fn();
+        console.log(`PASS  ${label}`, result ?? "");
+    } catch (e) {
+        console.log(`THROWS ${label}:`, (e as Error).message);
+    }
 }
 
-// 2. pay twice
-// if (spot3 && spot3.park(car3)) {
-//     const t3 = new Ticket("Ticket3", car3, spot3);
-//     t3.pay();
-//     try { t3.pay(); } catch (e) { console.log((e as Error).message); }
-// }
+// One floor, two spots: one compact, one large
+const lot = new ParkingLot([
+    new Floor("F1", [
+        new Spot(SpotSize.Compact, "A1"),
+        new Spot(SpotSize.Large, "A2"),
+    ]),
+]);
 
-// 3. use a closed ticket
-if (spot3 && spot3.park(car3)) {
-    const t3 = new Ticket(car3, spot3);
-    t3.exit();
-    try { t3.pay(); } catch (e) { console.log((e as Error).message); }
-    try { t3.exit(); } catch (e) { console.log((e as Error).message); }
-}
+const car = new Vehicle("CAR-1", VehicleSize.Compact);
+const car2 = new Vehicle("CAR-2", VehicleSize.Compact);
+const truck = new Vehicle("TRK-1", VehicleSize.Large);
 
+// 1. Enter
+const ticket = lot.enter(car);
+console.log("Ticket issued:", ticket.ticketId);
 
+// 2. Exit before paying should throw
+attempt("exit before pay (expect throw)", () => lot.exit(ticket));
+
+// 3. Pay, then exit should work
+attempt("pay", () => ticket.pay());
+attempt("exit after pay (expect true)", () => lot.exit(ticket));
+
+// 4. Pay or exit again on a closed ticket should throw
+attempt("pay closed ticket (expect throw)", () => ticket.pay());
+attempt("exit closed ticket (expect throw)", () => lot.exit(ticket));
+
+// 5. Spot freed after exit: the same compact spot can be used again
+attempt("re-enter after exit (expect ticket)", () => lot.enter(car2).ticketId);
+
+// 6. Fill the lot, then one more should throw
+attempt("enter truck (large spot)", () => lot.enter(truck).ticketId);
+attempt("enter when full (expect throw)", () => lot.enter(new Vehicle("CAR-3", VehicleSize.Compact)));
