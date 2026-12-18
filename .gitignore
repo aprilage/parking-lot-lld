@@ -1,0 +1,12 @@
+Notes.md
+node_modules/
+.env
+.env.*
+dist/
+build/
+coverage/
+*.log
+npm-debug.log*
+.DS_Store
+.vscode
+*.tsbuildinfo
